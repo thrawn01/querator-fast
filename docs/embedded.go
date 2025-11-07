@@ -24,8 +24,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/kapetan-io/querator/daemon"
-	pb "github.com/kapetan-io/querator/proto"
+	que "github.com/kapetan-io/querator-fast"
+	pb "github.com/kapetan-io/querator-fast/proto/v1"
 )
 
 func main() {
@@ -33,7 +33,7 @@ func main() {
 	defer cancel()
 
 	// Create daemon with default config (localhost:2319, in-memory storage)
-	d, err := daemon.NewDaemon(ctx, daemon.Config{})
+	d, err := que.SpawnDaemon(ctx, que.DaemonConfig{})
 	if err != nil {
 		log.Fatalf("Failed to create daemon: %v", err)
 	}
@@ -63,19 +63,21 @@ func main() {
 
 	// Create a queue
 	queueName := "example-queue"
+	var reply pb.Reply
 	err = client.QueuesCreate(ctx, &pb.QueueInfo{
 		QueueName:     queueName,
 		LeaseTimeout:  "5m",
 		ExpireTimeout: "10m",
 		MaxAttempts:   3,
 		Reference:     "embedded-example",
-	})
+	}, &reply)
 	if err != nil {
 		log.Fatalf("Failed to create queue: %v", err)
 	}
 	log.Printf("Created queue: %s", queueName)
 
 	// Produce some items to the queue
+	var resp pb.QueueProduceResponse
 	err = client.QueueProduce(ctx, &pb.QueueProduceRequest{
 		QueueName:      queueName,
 		RequestTimeout: "30s",
@@ -91,7 +93,7 @@ func main() {
 				Utf8:     "Second example item",
 			},
 		},
-	})
+	}, &resp)
 	if err != nil {
 		log.Fatalf("Failed to produce items: %v", err)
 	}
@@ -125,12 +127,13 @@ func main() {
 
 	// Complete the processed items
 	if len(itemIds) > 0 {
+		var resp pb.QueueCompleteResponse
 		err = client.QueueComplete(ctx, &pb.QueueCompleteRequest{
 			QueueName:      queueName,
 			Partition:      leaseResp.Partition,
 			RequestTimeout: "30s",
 			Ids:            itemIds,
-		})
+		}, &resp)
 		if err != nil {
 			log.Fatalf("Failed to complete items: %v", err)
 		}

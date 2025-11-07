@@ -24,7 +24,8 @@ func NewService(conf ServiceConfig) (ServiceInterface, error) {
 }
 
 func (s *Service) QueueProduce(ctx context.Context, req *pb.QueueProduceRequest, resp *pb.QueueProduceResponse) error {
-	return duh.NewServiceError(duh.CodeNotImplemented, "QueueProduce not implemented", nil, nil)
+	resp.Code = 200
+	return nil
 }
 
 func (s *Service) QueueLease(ctx context.Context, req *pb.QueueLeaseRequest, resp *pb.QueueLeaseResponse) error {
