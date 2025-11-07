@@ -1,0 +1,288 @@
+syntax = "proto3";
+
+package duh.api.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/kapetan-io/querator-fast/proto/v1";
+
+message InspectRequest {
+  string id = 1 [json_name = "id"];
+}
+
+message QueueProduceRequest {
+  // The name of the queue
+  string queue_name = 1 [json_name = "queue_name"];
+  // The duration this request should block before the client will cancel the request
+  string request_timeout = 2 [json_name = "request_timeout"];
+  // List of items to be queued
+  repeated QueueProduceItem items = 3 [json_name = "items"];
+}
+
+message QueueLeaseRequest {
+  // The name of the queue
+  string queue_name = 1 [json_name = "queue_name"];
+  // A unique id which identifies this client. Duplicate client id's are not allowed
+  string client_id = 2 [json_name = "client_id"];
+  // The duration this request should block before the client will cancel the request.
+  string request_timeout = 3 [json_name = "request_timeout"];
+  // The maximum number of items to be leased for this request
+  int32 batch_size = 4 [json_name = "batch_size"];
+}
+
+message QueueCompleteRequest {
+  // The name of the queue these ids are from
+  string queue_name = 1 [json_name = "queue_name"];
+  // The Partition these ids are from
+  int32 partition = 2 [json_name = "partition"];
+  // The duration this request should block before the client will cancel the request
+  string request_timeout = 3 [json_name = "request_timeout"];
+  // A list of the item ids to mark as complete
+  repeated string ids = 4 [json_name = "ids"];
+}
+
+message QueueRetryRequest {
+  // The queue name provided when the item was leased. If the `queue_name` does not match the original `queue_name` provided when the item was leased, then the retry request will return a non 200 status code.
+  string queue_name = 1 [json_name = "queue_name"];
+  // The partition provided when the item was leased. If the `partition` does not match the original `partition` provided when the item was leased, then the retry request will return a non 200 status code.
+  int32 partition = 2 [json_name = "partition"];
+  repeated QueueRetryItem items = 3 [json_name = "items"];
+}
+
+message QueueStatsRequest {
+  string queue_name = 1 [json_name = "queue_name"];
+}
+
+message QueueClearRequest {
+  // The name of the queue to clear
+  string queue_name = 1 [json_name = "queue_name"];
+  // Indicates the 'retry' queue will be cleared. If true, any items scheduled to be retried at a future date will be removed.
+  bool retry = 2 [json_name = "retry"];
+  // Indicates any 'scheduled' items in the queue will be cleared. If true, any items scheduled to be enqueued at a future date will be removed.
+  bool scheduled = 3 [json_name = "scheduled"];
+  // Indicates any items currently waiting in the FIFO queue will clear. If true, any items in the queue which have NOT been leased will be removed.
+  bool queue = 4 [json_name = "queue"];
+  // Indicates the Retry, Scheduled, Queue operations should be destructive in that all data regardless of status will be removed.
+  // For example, if used with ClearRequest.Queue = true, then ALL items in the queue regardless of lease status will be removed. This means that clients who currently have ownership of those items will not be able to "complete" those items, as querator will have no knowledge of those items.
+  bool destructive = 5 [json_name = "destructive"];
+}
+
+message QueuesListRequest {
+  // The name of the queue to pivot upon when paging through lists of queues
+  string pivot = 1 [json_name = "pivot"];
+  // The maximum number of items to return in a single list response
+  int32 limit = 2 [json_name = "limit"];
+}
+
+message QueuesInfoRequest {
+  // The name of the queue to retrieve info about
+  string name = 1 [json_name = "name"];
+}
+
+message QueuesDeleteRequest {
+  // The name of the queue to delete
+  string queue_name = 1 [json_name = "queue_name"];
+  // force indicates the deletion should ignore any current open leases or items in the queue and delete all data related to the queue. In addition, this forcibly cancels all in progress client lease requests.
+  bool force = 2 [json_name = "force"];
+}
+
+message StorageItemsListRequest {
+  string queue_name = 1 [json_name = "queue_name"];
+  int32 partition = 2 [json_name = "partition"];
+  string pivot = 3 [json_name = "pivot"];
+  int32 limit = 4 [json_name = "limit"];
+}
+
+message StorageItemsImportRequest {
+  string queue_name = 1 [json_name = "queue_name"];
+  int32 partition = 2 [json_name = "partition"];
+  repeated StorageItem items = 3 [json_name = "items"];
+}
+
+message StorageItemsDeleteRequest {
+  string queue_name = 1 [json_name = "queue_name"];
+  // The partition number these ids belong to
+  int32 partition = 2 [json_name = "partition"];
+  repeated string ids = 3 [json_name = "ids"];
+}
+
+message Inspect {
+  string queue_name = 1 [json_name = "queue_name"];
+  string partitions = 2 [json_name = "partitions"];
+  int64 queued = 3 [json_name = "queued"];
+  int64 retried = 4 [json_name = "retried"];
+  int64 scheduled = 5 [json_name = "scheduled"];
+  int64 dead_letter = 6 [json_name = "dead_letter"];
+}
+
+message QueueProduceResponse {
+  // The response code
+  int32 code = 1 [json_name = "code"];
+  // The text explanation of the code
+  string code_text = 2 [json_name = "code_text"];
+  // The message that contains details explaining the reason for the code
+  string message = 3 [json_name = "message"];
+}
+
+message QueueLeaseResponse {
+  repeated QueueLeaseItem items = 1 [json_name = "items"];
+  // The name of the queue the leased items are from
+  string queue_name = 2 [json_name = "queue_name"];
+  // Partition the leased items are from
+  int32 partition = 3 [json_name = "partition"];
+}
+
+message QueueCompleteResponse {
+  // The response code
+  int32 code = 1 [json_name = "code"];
+  // The text explanation of the code
+  string code_text = 2 [json_name = "code_text"];
+  // The message that contains details explaining the reason for the code
+  string message = 3 [json_name = "message"];
+}
+
+message QueueRetryResponse {
+  // The response code
+  int32 code = 1 [json_name = "code"];
+  // The text explanation of the code
+  string code_text = 2 [json_name = "code_text"];
+  // The message that contains details explaining the reason for the code
+  string message = 3 [json_name = "message"];
+}
+
+message QueueStatsResponse {
+  string queue_name = 1 [json_name = "queue_name"];
+  repeated QueueLogicalStats logical_queues = 2 [json_name = "logical_queues"];
+}
+
+message QueuesListResponse {
+  repeated QueueInfo items = 1 [json_name = "items"];
+}
+
+message StorageItemsListResponse {
+  repeated StorageItem items = 1 [json_name = "items"];
+}
+
+message StorageItemsImportResponse {
+  repeated StorageItem items = 1 [json_name = "items"];
+}
+
+message Reply {
+  // Response status code
+  int32 code = 1 [json_name = "code"];
+  // Human readable status message
+  string code_text = 2 [json_name = "code_text"];
+  // Additional details about the response
+  string message = 3 [json_name = "message"];
+}
+
+message QueueProduceItem {
+  // A user specified field which indicates the encoding the user used to encode the payload
+  string encoding = 1 [json_name = "encoding"];
+  // A user specified field that describes the kind or type the payload contains. Consumers can use this field to determine handling of the payload prior to unmarshalling
+  string kind = 2 [json_name = "kind"];
+  // A user specified field that can be used by the consumer to determine handling of the item without needing to unmarshall the body
+  string reference = 3 [json_name = "reference"];
+  // The payload of the item as an array of raw bytes with no predetermined character set. Clients who communicate with Querator with `Content-Type: application/protobuf` should use this field instead of `utf8`
+  //
+  // When using `Content-Type: application/json` this field must be encoded as base64. If you are using `Content-Type: application/json` and your payload is using the utf8 character set, then you should use the `utf8` field instead.
+  string bytes = 4 [json_name = "bytes"];
+  // This is an a convenience field useful for clients that are communicating with Querator via`Content-Type: application/json`. This field assumes a utf8 encoded payload and does not require the payload to be encoded as base64. As such is is an excellent choice for clients who do not have access to a base64 encoder and can't use the `bytes` field for their payload.
+  //
+  // NOTE: Both `bytes` and `utf8` can be set, but `bytes` takes precedence. If `bytes` is set, then that will be used as the payload. If `utf8` is set and `bytes` is empty, then `utf8` will be used. If both `bytes` and `utf8` are set, then `bytes` will be used and `utf8` will be dropped.
+  string utf8 = 5 [json_name = "utf8"];
+}
+
+message QueueLeaseItem {
+  //  A unique id which identifies an item in a queue
+  string id = 1 [json_name = "id"];
+  //  A user specified field which indicates the encoding the user used to encode the payload
+  string encoding = 2 [json_name = "encoding"];
+  // A user specified field that describes the kind or type the payload contains. Consumers can use this field to determine handling of the payload prior to unmarshalling
+  string kind = 3 [json_name = "kind"];
+  // A user specified field that can be used by the consumer to determine handling of the item without needing to unmarshall the body
+  string reference = 4 [json_name = "reference"];
+  // The number of times this item has been retried or leased, and timed out during processing by a consumer
+  int32 attempts = 5 [json_name = "attempts"];
+  // The date time that Querator will offer up this item to another consumer if the consumer reserving this item has not marked it complete. The consumer can use this date to decide if it should finalize it's work if the timeout date has expired.
+  string lease_deadline = 6 [json_name = "lease_deadline"];
+  // The payload of the item is an array of raw bytes without a predetermined character set.
+  //
+  // NOTE: When communicating with Querator and using the `Content-Type: application/json` header, the 'bytes' field will be encoded in base64. This is necessary because byte fields, unlike string fields, can contain non-UTF8 binary data. Since raw bytes cannot be directly represented in JSON, Querator base64 encodes this field for consumers who prefer JSON payloads.
+  string bytes = 7 [json_name = "bytes"];
+}
+
+message QueueRetryItem {
+  // The item id provided when the item was leased. If the item id provided does not match an item id already in `lease` status, then the retry request will return a non 200 status code.
+  string id = 1 [json_name = "id"];
+  // The timestamp after which the item will be queued to the queue/partition specified. If `retry_at` is empty the item will be immediately re-added to the queue and the attempts counter incremented.
+  google.protobuf.Timestamp retry_at = 2 [json_name = "retry_at"];
+  // Indicates the item is dead, will not be retried regardless of the number of attempts remaining. If set to `true` the retry will  place the item in the dead letter queue for the specified queue.
+  bool dead = 3 [json_name = "dead"];
+}
+
+message QueuePartitionStats {
+  // The partition the stats are for
+  int32 partition = 1 [json_name = "partition"];
+  // Total is the number of items in the partition
+  int32 total = 2 [json_name = "total"];
+  // The number of items in the partition that are in leased state
+  int32 total_leased = 3 [json_name = "total_leased"];
+  // The average age of all items in the partition
+  string average_age = 4 [json_name = "average_age"];
+}
+
+message QueueLogicalStats {
+  // The average age of leased items in the partition
+  string average_leased_age = 1 [json_name = "average_leased_age"];
+  // The number of `/queue.produce` requests currently waiting to be processed by the sync loop
+  int32 produce_waiting = 2 [json_name = "produce_waiting"];
+  // The number of `/queue.lease` requests currently waiting to be processed by the sync loop
+  int32 lease_waiting = 3 [json_name = "lease_waiting"];
+  // the number of `/queue.complete` requests currently waiting to be processed by the sync loop
+  int32 complete_waiting = 4 [json_name = "complete_waiting"];
+  // The total number of requests currently in flight waiting for responses from the sync loop
+  int32 in_flight = 5 [json_name = "in_flight"];
+  repeated QueuePartitionStats partitions = 6 [json_name = "partitions"];
+}
+
+message QueueInfo {
+  // The name of the queue
+  string queue_name = 1 [json_name = "queue_name"];
+  // The timestamp the queue was created
+  google.protobuf.Timestamp created_at = 2 [json_name = "created_at"];
+  // The timestamp the queue was last updated
+  google.protobuf.Timestamp updated_at = 3 [json_name = "updated_at"];
+  // The name of the dead letter queue for this queue. If this is a dead letter queue then this field will be empty when retrieved via `/queue.list`
+  string dead_queue = 4 [json_name = "dead_queue"];
+  // This is a user supplied field which could contain metadata or specify who owns this queue
+  string reference = 5 [json_name = "reference"];
+  // The default lease timeout for this queue
+  string lease_timeout = 6 [json_name = "lease_timeout"];
+  // How long an item can wait in the queue regardless of attempts before it is moved to the dead letter queue
+  string expire_timeout = 7 [json_name = "expire_timeout"];
+  // The maximum number of times an item can be retried by a consumer before it is placed in the dead letter queue or removed.  Infinite attempts if max_attempts is set to '0'. `lease_timeout` violations are included as attempts
+  int32 max_attempts = 8 [json_name = "max_attempts"];
+  // The number of partitions this queue has requested. This might be different than the number of currently active partitions as the system grows or contracts the number of partitions.
+  int32 requested_partitions = 9 [json_name = "requested_partitions"];
+}
+
+message StorageItem {
+  string id = 1 [json_name = "id"];
+  bool is_leased = 2 [json_name = "is_leased"];
+  string lease_deadline = 3 [json_name = "lease_deadline"];
+  string dead_deadline = 4 [json_name = "dead_deadline"];
+  // The deadline when this item expires and moves to dead letter queue
+  google.protobuf.Timestamp expire_deadline = 5 [json_name = "expire_deadline"];
+  string created_at = 6 [json_name = "created_at"];
+  string updated_at = 7 [json_name = "updated_at"];
+  // The timestamp when this item should be enqueued for processing
+  google.protobuf.Timestamp enqueue_at = 8 [json_name = "enqueue_at"];
+  int32 attempts = 9 [json_name = "attempts"];
+  int32 max_attempts = 10 [json_name = "max_attempts"];
+  string reference = 11 [json_name = "reference"];
+  string encoding = 12 [json_name = "encoding"];
+  string kind = 13 [json_name = "kind"];
+  string payload = 14 [json_name = "payload"];
+}
+
