@@ -205,11 +205,11 @@ message QueueLeaseItem {
   // The number of times this item has been retried or leased, and timed out during processing by a consumer
   int32 attempts = 5 [json_name = "attempts"];
   // The date time that Querator will offer up this item to another consumer if the consumer reserving this item has not marked it complete. The consumer can use this date to decide if it should finalize it's work if the timeout date has expired.
-  string lease_deadline = 6 [json_name = "lease_deadline"];
+  google.protobuf.Timestamp lease_deadline = 6 [json_name = "lease_deadline"];
   // The payload of the item is an array of raw bytes without a predetermined character set.
   //
   // NOTE: When communicating with Querator and using the `Content-Type: application/json` header, the 'bytes' field will be encoded in base64. This is necessary because byte fields, unlike string fields, can contain non-UTF8 binary data. Since raw bytes cannot be directly represented in JSON, Querator base64 encodes this field for consumers who prefer JSON payloads.
-  string bytes = 7 [json_name = "bytes"];
+  bytes bytes = 7 [json_name = "bytes"];
 }
 
 message QueueRetryItem {
@@ -270,12 +270,16 @@ message QueueInfo {
 message StorageItem {
   string id = 1 [json_name = "id"];
   bool is_leased = 2 [json_name = "is_leased"];
-  string lease_deadline = 3 [json_name = "lease_deadline"];
-  string dead_deadline = 4 [json_name = "dead_deadline"];
+  // The deadline when the lease expires and item becomes available again
+  google.protobuf.Timestamp lease_deadline = 3 [json_name = "lease_deadline"];
+  // The deadline when this item will be moved to dead letter queue
+  google.protobuf.Timestamp dead_deadline = 4 [json_name = "dead_deadline"];
   // The deadline when this item expires and moves to dead letter queue
   google.protobuf.Timestamp expire_deadline = 5 [json_name = "expire_deadline"];
-  string created_at = 6 [json_name = "created_at"];
-  string updated_at = 7 [json_name = "updated_at"];
+  // The timestamp when this item was created
+  google.protobuf.Timestamp created_at = 6 [json_name = "created_at"];
+  // The timestamp when this item was last updated
+  google.protobuf.Timestamp updated_at = 7 [json_name = "updated_at"];
   // The timestamp when this item should be enqueued for processing
   google.protobuf.Timestamp enqueue_at = 8 [json_name = "enqueue_at"];
   int32 attempts = 9 [json_name = "attempts"];
@@ -283,6 +287,7 @@ message StorageItem {
   string reference = 11 [json_name = "reference"];
   string encoding = 12 [json_name = "encoding"];
   string kind = 13 [json_name = "kind"];
-  string payload = 14 [json_name = "payload"];
+  // The payload as base64-encoded bytes
+  bytes payload = 14 [json_name = "payload"];
 }
 

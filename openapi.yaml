@@ -671,7 +671,7 @@ paths:
       security: []
 components:
   schemas:
-    Inspect-Request:
+    InspectRequest:
       type: object
       properties:
         id:
@@ -1146,6 +1146,7 @@ components:
             out during processing by a consumer
         lease_deadline:
           type: string
+          format: date-time
           description: >-
             The date time that Querator will offer up this item to another
             consumer if the consumer reserving this item has not marked it
@@ -1153,6 +1154,7 @@ components:
             finalize it's work if the timeout date has expired.
         bytes:
           type: string
+          format: byte
           description: >-
             The payload of the item is an array of raw bytes without a
             predetermined character set. 
@@ -1332,16 +1334,24 @@ components:
           type: boolean
         lease_deadline:
           type: string
+          format: date-time
+          description: The deadline when the lease expires and item becomes available again
         dead_deadline:
           type: string
+          format: date-time
+          description: The deadline when this item will be moved to dead letter queue
         expire_deadline:
           type: string
           format: date-time
           description: The deadline when this item expires and moves to dead letter queue
         created_at:
           type: string
+          format: date-time
+          description: The timestamp when this item was created
         updated_at:
           type: string
+          format: date-time
+          description: The timestamp when this item was last updated
         enqueue_at:
           type: string
           format: date-time
@@ -1358,6 +1368,8 @@ components:
           type: string
         payload:
           type: string
+          format: byte
+          description: The payload as base64-encoded bytes
       required:
         - id
         - is_leased

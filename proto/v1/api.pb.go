@@ -1483,11 +1483,11 @@ type QueueLeaseItem struct {
 	// The number of times this item has been retried or leased, and timed out during processing by a consumer
 	Attempts int32 `protobuf:"varint,5,opt,name=attempts,proto3" json:"attempts,omitempty"`
 	// The date time that Querator will offer up this item to another consumer if the consumer reserving this item has not marked it complete. The consumer can use this date to decide if it should finalize it's work if the timeout date has expired.
-	LeaseDeadline string `protobuf:"bytes,6,opt,name=lease_deadline,proto3" json:"lease_deadline,omitempty"`
+	LeaseDeadline *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=lease_deadline,proto3" json:"lease_deadline,omitempty"`
 	// The payload of the item is an array of raw bytes without a predetermined character set.
 	//
 	// NOTE: When communicating with Querator and using the `Content-Type: application/json` header, the 'bytes' field will be encoded in base64. This is necessary because byte fields, unlike string fields, can contain non-UTF8 binary data. Since raw bytes cannot be directly represented in JSON, Querator base64 encodes this field for consumers who prefer JSON payloads.
-	Bytes         string `protobuf:"bytes,7,opt,name=bytes,proto3" json:"bytes,omitempty"`
+	Bytes         []byte `protobuf:"bytes,7,opt,name=bytes,proto3" json:"bytes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1557,18 +1557,18 @@ func (x *QueueLeaseItem) GetAttempts() int32 {
 	return 0
 }
 
-func (x *QueueLeaseItem) GetLeaseDeadline() string {
+func (x *QueueLeaseItem) GetLeaseDeadline() *timestamppb.Timestamp {
 	if x != nil {
 		return x.LeaseDeadline
 	}
-	return ""
+	return nil
 }
 
-func (x *QueueLeaseItem) GetBytes() string {
+func (x *QueueLeaseItem) GetBytes() []byte {
 	if x != nil {
 		return x.Bytes
 	}
-	return ""
+	return nil
 }
 
 type QueueRetryItem struct {
@@ -1913,23 +1913,28 @@ func (x *QueueInfo) GetRequestedPartitions() int32 {
 }
 
 type StorageItem struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	IsLeased      bool                   `protobuf:"varint,2,opt,name=is_leased,proto3" json:"is_leased,omitempty"`
-	LeaseDeadline string                 `protobuf:"bytes,3,opt,name=lease_deadline,proto3" json:"lease_deadline,omitempty"`
-	DeadDeadline  string                 `protobuf:"bytes,4,opt,name=dead_deadline,proto3" json:"dead_deadline,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Id       string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	IsLeased bool                   `protobuf:"varint,2,opt,name=is_leased,proto3" json:"is_leased,omitempty"`
+	// The deadline when the lease expires and item becomes available again
+	LeaseDeadline *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=lease_deadline,proto3" json:"lease_deadline,omitempty"`
+	// The deadline when this item will be moved to dead letter queue
+	DeadDeadline *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=dead_deadline,proto3" json:"dead_deadline,omitempty"`
 	// The deadline when this item expires and moves to dead letter queue
 	ExpireDeadline *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=expire_deadline,proto3" json:"expire_deadline,omitempty"`
-	CreatedAt      string                 `protobuf:"bytes,6,opt,name=created_at,proto3" json:"created_at,omitempty"`
-	UpdatedAt      string                 `protobuf:"bytes,7,opt,name=updated_at,proto3" json:"updated_at,omitempty"`
+	// The timestamp when this item was created
+	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=created_at,proto3" json:"created_at,omitempty"`
+	// The timestamp when this item was last updated
+	UpdatedAt *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=updated_at,proto3" json:"updated_at,omitempty"`
 	// The timestamp when this item should be enqueued for processing
-	EnqueueAt     *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=enqueue_at,proto3" json:"enqueue_at,omitempty"`
-	Attempts      int32                  `protobuf:"varint,9,opt,name=attempts,proto3" json:"attempts,omitempty"`
-	MaxAttempts   int32                  `protobuf:"varint,10,opt,name=max_attempts,proto3" json:"max_attempts,omitempty"`
-	Reference     string                 `protobuf:"bytes,11,opt,name=reference,proto3" json:"reference,omitempty"`
-	Encoding      string                 `protobuf:"bytes,12,opt,name=encoding,proto3" json:"encoding,omitempty"`
-	Kind          string                 `protobuf:"bytes,13,opt,name=kind,proto3" json:"kind,omitempty"`
-	Payload       string                 `protobuf:"bytes,14,opt,name=payload,proto3" json:"payload,omitempty"`
+	EnqueueAt   *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=enqueue_at,proto3" json:"enqueue_at,omitempty"`
+	Attempts    int32                  `protobuf:"varint,9,opt,name=attempts,proto3" json:"attempts,omitempty"`
+	MaxAttempts int32                  `protobuf:"varint,10,opt,name=max_attempts,proto3" json:"max_attempts,omitempty"`
+	Reference   string                 `protobuf:"bytes,11,opt,name=reference,proto3" json:"reference,omitempty"`
+	Encoding    string                 `protobuf:"bytes,12,opt,name=encoding,proto3" json:"encoding,omitempty"`
+	Kind        string                 `protobuf:"bytes,13,opt,name=kind,proto3" json:"kind,omitempty"`
+	// The payload as base64-encoded bytes
+	Payload       []byte `protobuf:"bytes,14,opt,name=payload,proto3" json:"payload,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1978,18 +1983,18 @@ func (x *StorageItem) GetIsLeased() bool {
 	return false
 }
 
-func (x *StorageItem) GetLeaseDeadline() string {
+func (x *StorageItem) GetLeaseDeadline() *timestamppb.Timestamp {
 	if x != nil {
 		return x.LeaseDeadline
 	}
-	return ""
+	return nil
 }
 
-func (x *StorageItem) GetDeadDeadline() string {
+func (x *StorageItem) GetDeadDeadline() *timestamppb.Timestamp {
 	if x != nil {
 		return x.DeadDeadline
 	}
-	return ""
+	return nil
 }
 
 func (x *StorageItem) GetExpireDeadline() *timestamppb.Timestamp {
@@ -1999,18 +2004,18 @@ func (x *StorageItem) GetExpireDeadline() *timestamppb.Timestamp {
 	return nil
 }
 
-func (x *StorageItem) GetCreatedAt() string {
+func (x *StorageItem) GetCreatedAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.CreatedAt
 	}
-	return ""
+	return nil
 }
 
-func (x *StorageItem) GetUpdatedAt() string {
+func (x *StorageItem) GetUpdatedAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.UpdatedAt
 	}
-	return ""
+	return nil
 }
 
 func (x *StorageItem) GetEnqueueAt() *timestamppb.Timestamp {
@@ -2055,11 +2060,11 @@ func (x *StorageItem) GetKind() string {
 	return ""
 }
 
-func (x *StorageItem) GetPayload() string {
+func (x *StorageItem) GetPayload() []byte {
 	if x != nil {
 		return x.Payload
 	}
-	return ""
+	return nil
 }
 
 var File_proto_v1_api_proto protoreflect.FileDescriptor
@@ -2188,15 +2193,15 @@ const file_proto_v1_api_proto_rawDesc = "" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x1c\n" +
 	"\treference\x18\x03 \x01(\tR\treference\x12\x14\n" +
 	"\x05bytes\x18\x04 \x01(\tR\x05bytes\x12\x12\n" +
-	"\x04utf8\x18\x05 \x01(\tR\x04utf8\"\xc8\x01\n" +
+	"\x04utf8\x18\x05 \x01(\tR\x04utf8\"\xe4\x01\n" +
 	"\x0eQueueLeaseItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\bencoding\x18\x02 \x01(\tR\bencoding\x12\x12\n" +
 	"\x04kind\x18\x03 \x01(\tR\x04kind\x12\x1c\n" +
 	"\treference\x18\x04 \x01(\tR\treference\x12\x1a\n" +
-	"\battempts\x18\x05 \x01(\x05R\battempts\x12&\n" +
-	"\x0elease_deadline\x18\x06 \x01(\tR\x0elease_deadline\x12\x14\n" +
-	"\x05bytes\x18\a \x01(\tR\x05bytes\"l\n" +
+	"\battempts\x18\x05 \x01(\x05R\battempts\x12B\n" +
+	"\x0elease_deadline\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\x0elease_deadline\x12\x14\n" +
+	"\x05bytes\x18\a \x01(\fR\x05bytes\"l\n" +
 	"\x0eQueueRetryItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x126\n" +
 	"\bretry_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\bretry_at\x12\x12\n" +
@@ -2232,18 +2237,18 @@ const file_proto_v1_api_proto_rawDesc = "" +
 	"\rlease_timeout\x18\x06 \x01(\tR\rlease_timeout\x12&\n" +
 	"\x0eexpire_timeout\x18\a \x01(\tR\x0eexpire_timeout\x12\"\n" +
 	"\fmax_attempts\x18\b \x01(\x05R\fmax_attempts\x122\n" +
-	"\x14requested_partitions\x18\t \x01(\x05R\x14requested_partitions\"\xf3\x03\n" +
+	"\x14requested_partitions\x18\t \x01(\x05R\x14requested_partitions\"\xe3\x04\n" +
 	"\vStorageItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1c\n" +
-	"\tis_leased\x18\x02 \x01(\bR\tis_leased\x12&\n" +
-	"\x0elease_deadline\x18\x03 \x01(\tR\x0elease_deadline\x12$\n" +
-	"\rdead_deadline\x18\x04 \x01(\tR\rdead_deadline\x12D\n" +
-	"\x0fexpire_deadline\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x0fexpire_deadline\x12\x1e\n" +
+	"\tis_leased\x18\x02 \x01(\bR\tis_leased\x12B\n" +
+	"\x0elease_deadline\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x0elease_deadline\x12@\n" +
+	"\rdead_deadline\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\rdead_deadline\x12D\n" +
+	"\x0fexpire_deadline\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x0fexpire_deadline\x12:\n" +
 	"\n" +
-	"created_at\x18\x06 \x01(\tR\n" +
-	"created_at\x12\x1e\n" +
+	"created_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"created_at\x12:\n" +
 	"\n" +
-	"updated_at\x18\a \x01(\tR\n" +
+	"updated_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"updated_at\x12:\n" +
 	"\n" +
 	"enqueue_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\n" +
@@ -2254,7 +2259,7 @@ const file_proto_v1_api_proto_rawDesc = "" +
 	"\treference\x18\v \x01(\tR\treference\x12\x1a\n" +
 	"\bencoding\x18\f \x01(\tR\bencoding\x12\x12\n" +
 	"\x04kind\x18\r \x01(\tR\x04kind\x12\x18\n" +
-	"\apayload\x18\x0e \x01(\tR\apayloadB.Z,github.com/kapetan-io/querator-fast/proto/v1b\x06proto3"
+	"\apayload\x18\x0e \x01(\fR\apayloadB.Z,github.com/kapetan-io/querator-fast/proto/v1b\x06proto3"
 
 var (
 	file_proto_v1_api_proto_rawDescOnce sync.Once
@@ -2311,17 +2316,22 @@ var file_proto_v1_api_proto_depIdxs = []int32{
 	28, // 5: duh.api.v1.QueuesListResponse.items:type_name -> duh.api.v1.QueueInfo
 	29, // 6: duh.api.v1.StorageItemsListResponse.items:type_name -> duh.api.v1.StorageItem
 	29, // 7: duh.api.v1.StorageItemsImportResponse.items:type_name -> duh.api.v1.StorageItem
-	30, // 8: duh.api.v1.QueueRetryItem.retry_at:type_name -> google.protobuf.Timestamp
-	26, // 9: duh.api.v1.QueueLogicalStats.partitions:type_name -> duh.api.v1.QueuePartitionStats
-	30, // 10: duh.api.v1.QueueInfo.created_at:type_name -> google.protobuf.Timestamp
-	30, // 11: duh.api.v1.QueueInfo.updated_at:type_name -> google.protobuf.Timestamp
-	30, // 12: duh.api.v1.StorageItem.expire_deadline:type_name -> google.protobuf.Timestamp
-	30, // 13: duh.api.v1.StorageItem.enqueue_at:type_name -> google.protobuf.Timestamp
-	14, // [14:14] is the sub-list for method output_type
-	14, // [14:14] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	30, // 8: duh.api.v1.QueueLeaseItem.lease_deadline:type_name -> google.protobuf.Timestamp
+	30, // 9: duh.api.v1.QueueRetryItem.retry_at:type_name -> google.protobuf.Timestamp
+	26, // 10: duh.api.v1.QueueLogicalStats.partitions:type_name -> duh.api.v1.QueuePartitionStats
+	30, // 11: duh.api.v1.QueueInfo.created_at:type_name -> google.protobuf.Timestamp
+	30, // 12: duh.api.v1.QueueInfo.updated_at:type_name -> google.protobuf.Timestamp
+	30, // 13: duh.api.v1.StorageItem.lease_deadline:type_name -> google.protobuf.Timestamp
+	30, // 14: duh.api.v1.StorageItem.dead_deadline:type_name -> google.protobuf.Timestamp
+	30, // 15: duh.api.v1.StorageItem.expire_deadline:type_name -> google.protobuf.Timestamp
+	30, // 16: duh.api.v1.StorageItem.created_at:type_name -> google.protobuf.Timestamp
+	30, // 17: duh.api.v1.StorageItem.updated_at:type_name -> google.protobuf.Timestamp
+	30, // 18: duh.api.v1.StorageItem.enqueue_at:type_name -> google.protobuf.Timestamp
+	19, // [19:19] is the sub-list for method output_type
+	19, // [19:19] is the sub-list for method input_type
+	19, // [19:19] is the sub-list for extension type_name
+	19, // [19:19] is the sub-list for extension extendee
+	0,  // [0:19] is the sub-list for field type_name
 }
 
 func init() { file_proto_v1_api_proto_init() }

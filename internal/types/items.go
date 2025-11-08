@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	pb "github.com/kapetan-io/querator/proto"
+	pb "github.com/kapetan-io/querator-fast/proto/v1"
 	"github.com/kapetan-io/tackle/clock"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )

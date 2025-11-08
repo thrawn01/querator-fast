@@ -8,7 +8,6 @@ require (
 	github.com/duh-rpc/duh-go v0.9.1
 	github.com/duh-rpc/duh.go v0.10.1
 	github.com/kapetan-io/errors v0.4.0
-	github.com/kapetan-io/querator v0.0.4
 	github.com/kapetan-io/tackle v0.9.0
 	github.com/segmentio/ksuid v1.0.4
 	github.com/stretchr/testify v1.9.0
