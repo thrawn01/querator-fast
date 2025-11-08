@@ -7,29 +7,136 @@ import (
 	"log/slog"
 
 	"github.com/duh-rpc/duh.go"
+	"github.com/kapetan-io/querator-fast/internal/store"
+	"github.com/kapetan-io/querator-fast/internal/types"
 	pb "github.com/kapetan-io/querator-fast/proto/v1"
+	"github.com/kapetan-io/tackle/clock"
+	"github.com/kapetan-io/tackle/set"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 type ServiceConfig struct {
 	InstanceID string
 	Log        *slog.Logger
+	Store      *store.MemoryPartitionStore
+	Queues     store.Queues
 }
 
 type Service struct {
-	conf ServiceConfig
+	partition store.Partition
+	queue     types.QueueInfo
+	conf      ServiceConfig
 }
 
 func NewService(conf ServiceConfig) (ServiceInterface, error) {
-	return &Service{conf: conf}, nil
+	set.Default(&conf.Log, slog.Default())
+	set.Default(&conf.Store, store.NewMemoryPartitionStore(store.Config{}, conf.Log))
+	set.Default(&conf.Queues, store.NewMemoryQueues(conf.Log))
+
+	queue := types.QueueInfo{
+		Name:                "default-queue",
+		LeaseTimeout:        5 * clock.Minute,
+		ExpireTimeout:       10 * clock.Minute,
+		MaxAttempts:         3,
+		RequestedPartitions: 1,
+	}
+
+	partitionInfo := types.PartitionInfo{
+		Queue:        queue,
+		StorageName:  "memory",
+		PartitionNum: 0,
+	}
+
+	partition := conf.Store.Get(partitionInfo)
+
+	return &Service{
+		partition: partition,
+		queue:     queue,
+		conf:      conf,
+	}, nil
 }
 
 func (s *Service) QueueProduce(ctx context.Context, req *pb.QueueProduceRequest, resp *pb.QueueProduceResponse) error {
+	items := make([]*types.Item, len(req.Items))
+	for i, protoItem := range req.Items {
+		item := &types.Item{
+			Reference: protoItem.Reference,
+			Encoding:  protoItem.Encoding,
+			Kind:      protoItem.Kind,
+		}
+
+		if protoItem.Bytes != "" {
+			item.Payload = []byte(protoItem.Bytes)
+		} else if protoItem.Utf8 != "" {
+			item.Payload = []byte(protoItem.Utf8)
+		}
+
+		item.ExpireDeadline = clock.Now().Add(s.queue.ExpireTimeout)
+		items[i] = item
+	}
+
+	produceReq := &types.ProduceRequest{
+		Items:   items,
+		Context: ctx,
+		ReadyCh: nil,
+	}
+
+	batch := types.ProduceBatch{}
+	batch.Add(produceReq)
+
+	err := s.partition.Produce(ctx, batch, clock.Now())
+	if err != nil {
+		return err
+	}
+	if produceReq.Err != nil {
+		return produceReq.Err
+	}
+
 	resp.Code = 200
 	return nil
 }
 
 func (s *Service) QueueLease(ctx context.Context, req *pb.QueueLeaseRequest, resp *pb.QueueLeaseResponse) error {
-	return duh.NewServiceError(duh.CodeNotImplemented, "QueueLease not implemented", nil, nil)
+	leaseReq := &types.LeaseRequest{
+		NumRequested: int(req.BatchSize),
+		ClientID:     req.ClientId,
+		Context:      ctx,
+		Items:        make([]*types.Item, 0),
+		ReadyCh:      nil,
+	}
+
+	batch := types.LeaseBatch{}
+	batch.Add(leaseReq)
+
+	leaseDeadline := clock.Now().Add(s.queue.LeaseTimeout)
+	opts := store.LeaseOptions{
+		LeaseDeadline: leaseDeadline,
+	}
+
+	err := s.partition.Lease(ctx, batch, opts)
+	if err != nil {
+		return err
+	}
+	if leaseReq.Err != nil {
+		return leaseReq.Err
+	}
+
+	resp.Items = make([]*pb.QueueLeaseItem, len(leaseReq.Items))
+	for i, item := range leaseReq.Items {
+		resp.Items[i] = &pb.QueueLeaseItem{
+			Id:            string(item.ID),
+			Encoding:      item.Encoding,
+			Kind:          item.Kind,
+			Reference:     item.Reference,
+			Attempts:      int32(item.Attempts),
+			LeaseDeadline: timestamppb.New(item.LeaseDeadline),
+			Bytes:         item.Payload,
+		}
+	}
+
+	resp.QueueName = s.queue.Name
+	resp.Partition = int32(s.partition.Info().PartitionNum)
+	return nil
 }
 
 func (s *Service) QueueRetry(ctx context.Context, req *pb.QueueRetryRequest, resp *pb.QueueRetryResponse) error {
@@ -37,7 +144,31 @@ func (s *Service) QueueRetry(ctx context.Context, req *pb.QueueRetryRequest, res
 }
 
 func (s *Service) QueueComplete(ctx context.Context, req *pb.QueueCompleteRequest, resp *pb.QueueCompleteResponse) error {
-	return duh.NewServiceError(duh.CodeNotImplemented, "QueueComplete not implemented", nil, nil)
+	ids := make([][]byte, len(req.Ids))
+	for i, id := range req.Ids {
+		ids[i] = []byte(id)
+	}
+
+	completeReq := &types.CompleteRequest{
+		Partition: int(req.Partition),
+		Ids:       ids,
+		Context:   ctx,
+		ReadyCh:   nil,
+	}
+
+	batch := types.Batch[types.CompleteRequest]{}
+	batch.Add(completeReq)
+
+	err := s.partition.Complete(ctx, batch)
+	if err != nil {
+		return err
+	}
+	if completeReq.Err != nil {
+		return completeReq.Err
+	}
+
+	resp.Code = 200
+	return nil
 }
 
 func (s *Service) QueuesList(ctx context.Context, req *pb.QueuesListRequest, resp *pb.QueuesListResponse) error {

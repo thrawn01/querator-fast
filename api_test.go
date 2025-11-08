@@ -5,7 +5,6 @@ package api_test
 import (
 	"context"
 	"testing"
-	"time"
 
 	"github.com/kapetan-io/querator-fast"
 	pb "github.com/kapetan-io/querator-fast/proto/v1"
@@ -14,24 +13,288 @@ import (
 )
 
 func TestQueueProduce(t *testing.T) {
-	d, err := api.SpawnDaemon(context.Background(), api.DaemonConfig{})
+	ctx := context.Background()
+	d, err := api.SpawnDaemon(ctx, api.DaemonConfig{})
 	require.NoError(t, err)
-	defer func() { _ = d.Shutdown(context.Background()) }()
+	defer func() { _ = d.Shutdown(ctx) }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
+	client := d.MustClient()
 
-	c := d.MustClient()
-
-	// TODO: Create appropriate request for QueueProduce
-	var req pb.QueueProduceRequest
 	var resp pb.QueueProduceResponse
+	err = client.QueueProduce(ctx, &pb.QueueProduceRequest{
+		QueueName:      "ignored",
+		RequestTimeout: "30s",
+		Items: []*pb.QueueProduceItem{
+			{
+				Kind:     "test-item",
+				Encoding: "utf8",
+				Utf8:     "test payload",
+			},
+		},
+	}, &resp)
 
-	err = c.QueueProduce(ctx, &req, &resp)
-
-	// TODO: Add appropriate assertions
 	require.NoError(t, err)
-	assert.NotEmpty(t, resp.Code)
+	assert.Equal(t, int32(200), resp.Code)
 }
 
-// TODO: Add more tests for your operations
+func TestQueueProduceMultipleItems(t *testing.T) {
+	ctx := context.Background()
+	d, err := api.SpawnDaemon(ctx, api.DaemonConfig{})
+	require.NoError(t, err)
+	defer func() { _ = d.Shutdown(ctx) }()
+
+	client := d.MustClient()
+
+	var resp pb.QueueProduceResponse
+	err = client.QueueProduce(ctx, &pb.QueueProduceRequest{
+		QueueName:      "test",
+		RequestTimeout: "30s",
+		Items: []*pb.QueueProduceItem{
+			{
+				Kind:     "test",
+				Encoding: "utf8",
+				Utf8:     "payload1",
+			},
+			{
+				Kind:     "test",
+				Encoding: "utf8",
+				Utf8:     "payload2",
+			},
+			{
+				Kind:     "test",
+				Encoding: "utf8",
+				Utf8:     "payload3",
+			},
+		},
+	}, &resp)
+
+	require.NoError(t, err)
+	assert.Equal(t, int32(200), resp.Code)
+}
+
+func TestQueueLease(t *testing.T) {
+	ctx := context.Background()
+	d, err := api.SpawnDaemon(ctx, api.DaemonConfig{})
+	require.NoError(t, err)
+	defer func() { _ = d.Shutdown(ctx) }()
+
+	client := d.MustClient()
+
+	var resp pb.QueueLeaseResponse
+	err = client.QueueLease(ctx, &pb.QueueLeaseRequest{
+		QueueName:      "test",
+		ClientId:       "test-client",
+		RequestTimeout: "30s",
+		BatchSize:      10,
+	}, &resp)
+
+	require.NoError(t, err)
+	assert.Empty(t, resp.Items)
+}
+
+func TestQueueLeaseAfterProduce(t *testing.T) {
+	ctx := context.Background()
+	d, err := api.SpawnDaemon(ctx, api.DaemonConfig{})
+	require.NoError(t, err)
+	defer func() { _ = d.Shutdown(ctx) }()
+
+	client := d.MustClient()
+
+	var produceResp pb.QueueProduceResponse
+	err = client.QueueProduce(ctx, &pb.QueueProduceRequest{
+		QueueName:      "test",
+		RequestTimeout: "30s",
+		Items: []*pb.QueueProduceItem{
+			{Kind: "test", Encoding: "utf8", Utf8: "payload1"},
+			{Kind: "test", Encoding: "utf8", Utf8: "payload2"},
+		},
+	}, &produceResp)
+	require.NoError(t, err)
+
+	var leaseResp pb.QueueLeaseResponse
+	err = client.QueueLease(ctx, &pb.QueueLeaseRequest{
+		QueueName:      "test",
+		ClientId:       "test-client",
+		RequestTimeout: "30s",
+		BatchSize:      10,
+	}, &leaseResp)
+
+	require.NoError(t, err)
+	assert.Len(t, leaseResp.Items, 2)
+	assert.NotEmpty(t, leaseResp.Items[0].Id)
+	assert.NotNil(t, leaseResp.Items[0].LeaseDeadline)
+	assert.Equal(t, []byte("payload1"), leaseResp.Items[0].Bytes)
+}
+
+func TestQueueLeaseEmpty(t *testing.T) {
+	ctx := context.Background()
+	d, err := api.SpawnDaemon(ctx, api.DaemonConfig{})
+	require.NoError(t, err)
+	defer func() { _ = d.Shutdown(ctx) }()
+
+	client := d.MustClient()
+
+	var resp pb.QueueLeaseResponse
+	err = client.QueueLease(ctx, &pb.QueueLeaseRequest{
+		QueueName:      "test",
+		ClientId:       "test-client",
+		RequestTimeout: "30s",
+		BatchSize:      10,
+	}, &resp)
+
+	require.NoError(t, err)
+	assert.Empty(t, resp.Items)
+}
+
+func TestQueueComplete(t *testing.T) {
+	ctx := context.Background()
+	d, err := api.SpawnDaemon(ctx, api.DaemonConfig{})
+	require.NoError(t, err)
+	defer func() { _ = d.Shutdown(ctx) }()
+
+	client := d.MustClient()
+
+	var produceResp pb.QueueProduceResponse
+	err = client.QueueProduce(ctx, &pb.QueueProduceRequest{
+		QueueName:      "test",
+		RequestTimeout: "30s",
+		Items: []*pb.QueueProduceItem{
+			{Kind: "test", Encoding: "utf8", Utf8: "payload1"},
+		},
+	}, &produceResp)
+	require.NoError(t, err)
+
+	var leaseResp pb.QueueLeaseResponse
+	err = client.QueueLease(ctx, &pb.QueueLeaseRequest{
+		QueueName:      "test",
+		ClientId:       "test-client",
+		RequestTimeout: "30s",
+		BatchSize:      10,
+	}, &leaseResp)
+	require.NoError(t, err)
+	require.Len(t, leaseResp.Items, 1)
+
+	ids := []string{leaseResp.Items[0].Id}
+
+	var completeResp pb.QueueCompleteResponse
+	err = client.QueueComplete(ctx, &pb.QueueCompleteRequest{
+		QueueName:      leaseResp.QueueName,
+		Partition:      leaseResp.Partition,
+		RequestTimeout: "30s",
+		Ids:            ids,
+	}, &completeResp)
+
+	require.NoError(t, err)
+	assert.Equal(t, int32(200), completeResp.Code)
+}
+
+func TestFullWorkflow(t *testing.T) {
+	ctx := context.Background()
+	d, err := api.SpawnDaemon(ctx, api.DaemonConfig{})
+	require.NoError(t, err)
+	defer func() { _ = d.Shutdown(ctx) }()
+
+	client := d.MustClient()
+
+	var produceResp pb.QueueProduceResponse
+	err = client.QueueProduce(ctx, &pb.QueueProduceRequest{
+		QueueName:      "test",
+		RequestTimeout: "30s",
+		Items: []*pb.QueueProduceItem{
+			{Kind: "test", Encoding: "utf8", Utf8: "item1"},
+			{Kind: "test", Encoding: "utf8", Utf8: "item2"},
+		},
+	}, &produceResp)
+	require.NoError(t, err)
+	assert.Equal(t, int32(200), produceResp.Code)
+
+	var leaseResp pb.QueueLeaseResponse
+	err = client.QueueLease(ctx, &pb.QueueLeaseRequest{
+		QueueName:      "test",
+		ClientId:       "test-client",
+		RequestTimeout: "30s",
+		BatchSize:      10,
+	}, &leaseResp)
+	require.NoError(t, err)
+	require.Len(t, leaseResp.Items, 2)
+
+	ids := make([]string, len(leaseResp.Items))
+	for i, item := range leaseResp.Items {
+		ids[i] = item.Id
+	}
+
+	var completeResp pb.QueueCompleteResponse
+	err = client.QueueComplete(ctx, &pb.QueueCompleteRequest{
+		QueueName:      leaseResp.QueueName,
+		Partition:      leaseResp.Partition,
+		RequestTimeout: "30s",
+		Ids:            ids,
+	}, &completeResp)
+	require.NoError(t, err)
+	assert.Equal(t, int32(200), completeResp.Code)
+
+	var leaseResp2 pb.QueueLeaseResponse
+	err = client.QueueLease(ctx, &pb.QueueLeaseRequest{
+		QueueName:      "test",
+		ClientId:       "test-client-2",
+		RequestTimeout: "30s",
+		BatchSize:      10,
+	}, &leaseResp2)
+	require.NoError(t, err)
+	assert.Empty(t, leaseResp2.Items)
+}
+
+func TestCompleteRemovesItems(t *testing.T) {
+	ctx := context.Background()
+	d, err := api.SpawnDaemon(ctx, api.DaemonConfig{})
+	require.NoError(t, err)
+	defer func() { _ = d.Shutdown(ctx) }()
+
+	client := d.MustClient()
+
+	var produceResp pb.QueueProduceResponse
+	err = client.QueueProduce(ctx, &pb.QueueProduceRequest{
+		QueueName:      "test",
+		RequestTimeout: "30s",
+		Items: []*pb.QueueProduceItem{
+			{Kind: "test", Encoding: "utf8", Utf8: "payload1"},
+			{Kind: "test", Encoding: "utf8", Utf8: "payload2"},
+			{Kind: "test", Encoding: "utf8", Utf8: "payload3"},
+		},
+	}, &produceResp)
+	require.NoError(t, err)
+
+	var leaseResp pb.QueueLeaseResponse
+	err = client.QueueLease(ctx, &pb.QueueLeaseRequest{
+		QueueName:      "test",
+		ClientId:       "test-client",
+		RequestTimeout: "30s",
+		BatchSize:      10,
+	}, &leaseResp)
+	require.NoError(t, err)
+	require.Len(t, leaseResp.Items, 3)
+
+	ids := make([]string, len(leaseResp.Items))
+	for i, item := range leaseResp.Items {
+		ids[i] = item.Id
+	}
+
+	var completeResp pb.QueueCompleteResponse
+	err = client.QueueComplete(ctx, &pb.QueueCompleteRequest{
+		QueueName:      leaseResp.QueueName,
+		Partition:      leaseResp.Partition,
+		RequestTimeout: "30s",
+		Ids:            ids,
+	}, &completeResp)
+	require.NoError(t, err)
+
+	var leaseResp2 pb.QueueLeaseResponse
+	err = client.QueueLease(ctx, &pb.QueueLeaseRequest{
+		QueueName:      "test",
+		ClientId:       "test-client-2",
+		RequestTimeout: "30s",
+		BatchSize:      10,
+	}, &leaseResp2)
+	require.NoError(t, err)
+	assert.Empty(t, leaseResp2.Items)
+}

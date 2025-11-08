@@ -3,8 +3,8 @@ package transport
 import (
 	"fmt"
 
-	"github.com/duh-rpc/duh-go"
-	v1 "github.com/duh-rpc/duh-go/proto/v1"
+	"github.com/duh-rpc/duh.go"
+	v1 "github.com/duh-rpc/duh.go/proto/v1"
 	"github.com/kapetan-io/errors"
 	"google.golang.org/protobuf/proto"
 )
