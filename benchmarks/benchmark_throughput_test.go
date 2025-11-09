@@ -37,12 +37,22 @@ func TestThroughputBenchmark(t *testing.T) {
 		t.Skip("Skipping throughput benchmark in short mode")
 	}
 
-	configs := []ThroughputConfig{
+	allConfigs := []ThroughputConfig{
 		{PayloadSize: Payload1KB, BatchSize: 10, Duration: 30 * time.Second},
 		{PayloadSize: Payload1KB, BatchSize: 100, Duration: 30 * time.Second},
 		{PayloadSize: Payload1KB, BatchSize: 1000, Duration: 30 * time.Second},
 		{PayloadSize: Payload10KB, BatchSize: 10, Duration: 30 * time.Second},
 		{PayloadSize: Payload10KB, BatchSize: 100, Duration: 30 * time.Second},
+	}
+
+	// Filter out configurations that exceed 5MB request limit
+	configs := []ThroughputConfig{}
+	const maxRequestSize = 5 * 1024 * 1024 // 5MB
+	for _, config := range allConfigs {
+		requestSizeBytes := int(config.PayloadSize) * config.BatchSize
+		if requestSizeBytes <= maxRequestSize {
+			configs = append(configs, config)
+		}
 	}
 
 	results := make([]ThroughputResult, 0, len(configs))

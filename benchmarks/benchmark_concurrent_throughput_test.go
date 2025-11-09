@@ -88,6 +88,13 @@ func TestConcurrentThroughputBenchmark(t *testing.T) {
 		for _, concurrency := range concurrencyLevels {
 			for _, payloadSize := range payloadSizes {
 				for _, batchSize := range batchSizes {
+					// Skip configurations that exceed 5MB request limit
+					requestSizeBytes := int(payloadSize) * batchSize
+					maxRequestSize := 5 * 1024 * 1024 // 5MB
+					if requestSizeBytes > maxRequestSize {
+						continue
+					}
+
 					configs = append(configs, ConcurrentThroughputConfig{
 						Partitions:  partitions,
 						Concurrency: concurrency,
