@@ -85,9 +85,7 @@ func runThroughputTest(config ThroughputConfig) (ThroughputResult, error) {
 		return ThroughputResult{}, err
 	}
 	defer func() {
-		if shutdownErr := wb.Shutdown(); shutdownErr != nil {
-			// Log but don't fail if shutdown has issues
-		}
+		_ = wb.Shutdown()
 	}()
 
 	collector := NewMetricsCollector()

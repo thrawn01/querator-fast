@@ -139,9 +139,7 @@ func runConcurrentThroughputTest(config ConcurrentThroughputConfig) (ConcurrentT
 		return ConcurrentThroughputResult{}, err
 	}
 	defer func() {
-		if shutdownErr := d.Shutdown(ctx); shutdownErr != nil {
-			// Log but don't fail if shutdown has issues
-		}
+		_ = d.Shutdown(ctx)
 	}()
 
 	// NOTE: querator-fast doesn't support QueuesCreate or partition configuration yet.

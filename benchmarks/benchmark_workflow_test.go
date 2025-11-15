@@ -228,7 +228,7 @@ func BenchmarkCompleteWorkflow(b *testing.B) {
 				if err != nil {
 					b.Fatal(err)
 				}
-				defer wb.Shutdown()
+				defer func() { _ = wb.Shutdown() }()
 
 				b.ReportAllocs()
 				b.ResetTimer()

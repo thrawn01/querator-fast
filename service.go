@@ -4,6 +4,7 @@ package api
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 
 	"github.com/duh-rpc/duh.go"
@@ -18,7 +19,7 @@ import (
 type ServiceConfig struct {
 	InstanceID string
 	Log        *slog.Logger
-	Store      *store.MemoryPartitionStore
+	Store      store.PartitionStore
 	Queues     store.Queues
 }
 
@@ -30,8 +31,24 @@ type Service struct {
 
 func NewService(conf ServiceConfig) (ServiceInterface, error) {
 	set.Default(&conf.Log, slog.Default())
-	set.Default(&conf.Store, store.NewMemoryPartitionStore(store.Config{}, conf.Log))
-	set.Default(&conf.Queues, store.NewMemoryQueues(conf.Log))
+
+	storageConfig := store.LoadStorageConfigFromEnv()
+
+	if conf.Store == nil {
+		var err error
+		conf.Store, err = storageConfig.CreatePartitionStore(conf.Log)
+		if err != nil {
+			return nil, fmt.Errorf("failed to create partition store: %w", err)
+		}
+	}
+
+	if conf.Queues == nil {
+		var err error
+		conf.Queues, err = storageConfig.CreateQueues(conf.Log)
+		if err != nil {
+			return nil, fmt.Errorf("failed to create queues: %w", err)
+		}
+	}
 
 	queue := types.QueueInfo{
 		Name:                "default-queue",
@@ -212,6 +229,23 @@ func (s *Service) StorageItemsDelete(ctx context.Context, req *pb.StorageItemsDe
 }
 
 func (s *Service) Shutdown(ctx context.Context) error {
-	// TODO: Cleanup resources
+	var errs []error
+
+	if s.partition != nil {
+		if err := s.partition.Close(ctx); err != nil {
+			errs = append(errs, fmt.Errorf("failed to close partition: %w", err))
+		}
+	}
+
+	if s.conf.Queues != nil {
+		if err := s.conf.Queues.Close(ctx); err != nil {
+			errs = append(errs, fmt.Errorf("failed to close queues: %w", err))
+		}
+	}
+
+	if len(errs) > 0 {
+		return fmt.Errorf("shutdown errors: %v", errs)
+	}
+
 	return nil
 }

@@ -150,7 +150,7 @@ func BenchmarkLeaseWithQueueDepth(b *testing.B) {
 			if err != nil {
 				b.Fatal(err)
 			}
-			defer qb.Shutdown()
+			defer func() { _ = qb.Shutdown() }()
 
 			if depth > 0 {
 				err = qb.PrepopulateQueue(depth, Payload1KB)

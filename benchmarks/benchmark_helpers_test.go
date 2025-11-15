@@ -1,6 +1,7 @@
 package api_test
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"runtime"
@@ -124,18 +125,19 @@ func TestMetricsCollectorFinalize(t *testing.T) {
 func TestFormatAsText(t *testing.T) {
 	results := []BenchmarkMetrics{
 		{
-			Operation:    OpProduce,
-			PayloadSize:  1024,
-			BatchSize:    10,
-			Concurrency:  1,
-			QueueDepth:   0,
-			Operations:   1000,
-			Items:        10000,
-			DurationNs:   int64(time.Second),
-			LatencyP50Ns: int64(10 * time.Millisecond),
-			LatencyP95Ns: int64(20 * time.Millisecond),
-			LatencyP99Ns: int64(30 * time.Millisecond),
-			LatencyMaxNs: int64(40 * time.Millisecond),
+			StorageBackend: "memory",
+			Operation:      OpProduce,
+			PayloadSize:    1024,
+			BatchSize:      10,
+			Concurrency:    1,
+			QueueDepth:     0,
+			Operations:     1000,
+			Items:          10000,
+			DurationNs:     int64(time.Second),
+			LatencyP50Ns:   int64(10 * time.Millisecond),
+			LatencyP95Ns:   int64(20 * time.Millisecond),
+			LatencyP99Ns:   int64(30 * time.Millisecond),
+			LatencyMaxNs:   int64(40 * time.Millisecond),
 		},
 	}
 
@@ -150,15 +152,16 @@ func TestFormatAsText(t *testing.T) {
 func TestFormatAsJSON(t *testing.T) {
 	results := []BenchmarkMetrics{
 		{
-			Operation:    OpLease,
-			PayloadSize:  1024,
-			BatchSize:    100,
-			Concurrency:  2,
-			QueueDepth:   1000,
-			Operations:   500,
-			Items:        50000,
-			DurationNs:   int64(time.Second),
-			LatencyP50Ns: int64(5 * time.Millisecond),
+			StorageBackend: "memory",
+			Operation:      OpLease,
+			PayloadSize:    1024,
+			BatchSize:      100,
+			Concurrency:    2,
+			QueueDepth:     1000,
+			Operations:     500,
+			Items:          50000,
+			DurationNs:     int64(time.Second),
+			LatencyP50Ns:   int64(5 * time.Millisecond),
 		},
 	}
 
@@ -178,17 +181,18 @@ func TestFormatAsJSON(t *testing.T) {
 func TestFormatAsCSV(t *testing.T) {
 	results := []BenchmarkMetrics{
 		{
-			Operation:    OpComplete,
-			PayloadSize:  2048,
-			BatchSize:    50,
-			Concurrency:  4,
-			QueueDepth:   5000,
-			Operations:   200,
-			Items:        10000,
-			DurationNs:   int64(2 * time.Second),
-			LatencyP50Ns: int64(15 * time.Millisecond),
-			BytesPerOp:   1000000,
-			AllocsPerOp:  5000,
+			StorageBackend: "memory",
+			Operation:      OpComplete,
+			PayloadSize:    2048,
+			BatchSize:      50,
+			Concurrency:    4,
+			QueueDepth:     5000,
+			Operations:     200,
+			Items:          10000,
+			DurationNs:     int64(2 * time.Second),
+			LatencyP50Ns:   int64(15 * time.Millisecond),
+			BytesPerOp:     1000000,
+			AllocsPerOp:    5000,
 		},
 	}
 
@@ -207,26 +211,28 @@ func TestFormatAsCSV(t *testing.T) {
 func TestGenerateSummary(t *testing.T) {
 	results := []BenchmarkMetrics{
 		{
-			Operation:    OpProduce,
-			PayloadSize:  1024,
-			BatchSize:    10,
-			Concurrency:  1,
-			QueueDepth:   0,
-			Operations:   1000,
-			Items:        10000,
-			DurationNs:   int64(time.Second),
-			LatencyP99Ns: int64(30 * time.Millisecond),
+			StorageBackend: "memory",
+			Operation:      OpProduce,
+			PayloadSize:    1024,
+			BatchSize:      10,
+			Concurrency:    1,
+			QueueDepth:     0,
+			Operations:     1000,
+			Items:          10000,
+			DurationNs:     int64(time.Second),
+			LatencyP99Ns:   int64(30 * time.Millisecond),
 		},
 		{
-			Operation:    OpLease,
-			PayloadSize:  1024,
-			BatchSize:    10,
-			Concurrency:  1,
-			QueueDepth:   0,
-			Operations:   500,
-			Items:        5000,
-			DurationNs:   int64(time.Second),
-			LatencyP99Ns: int64(20 * time.Millisecond),
+			StorageBackend: "memory",
+			Operation:      OpLease,
+			PayloadSize:    1024,
+			BatchSize:      10,
+			Concurrency:    1,
+			QueueDepth:     0,
+			Operations:     500,
+			Items:          5000,
+			DurationNs:     int64(time.Second),
+			LatencyP99Ns:   int64(20 * time.Millisecond),
 		},
 	}
 
@@ -241,20 +247,21 @@ func TestGenerateSummary(t *testing.T) {
 func TestWriteBenchmarkResults(t *testing.T) {
 	results := []BenchmarkMetrics{
 		{
-			Operation:    OpProduce,
-			PayloadSize:  1024,
-			BatchSize:    10,
-			Concurrency:  1,
-			QueueDepth:   0,
-			Operations:   100,
-			Items:        1000,
-			DurationNs:   int64(time.Second),
-			LatencyP50Ns: int64(10 * time.Millisecond),
+			StorageBackend: "memory",
+			Operation:      OpProduce,
+			PayloadSize:    1024,
+			BatchSize:      10,
+			Concurrency:    1,
+			QueueDepth:     0,
+			Operations:     100,
+			Items:          1000,
+			DurationNs:     int64(time.Second),
+			LatencyP50Ns:   int64(10 * time.Millisecond),
 		},
 	}
 
 	tmpFile := "/tmp/benchmark_test_output.txt"
-	defer os.Remove(tmpFile)
+	defer func() { _ = os.Remove(tmpFile) }()
 
 	err := WriteBenchmarkResults(results, FormatText, tmpFile)
 	require.NoError(t, err)
@@ -262,4 +269,57 @@ func TestWriteBenchmarkResults(t *testing.T) {
 	content, err := os.ReadFile(tmpFile)
 	require.NoError(t, err)
 	assert.Contains(t, string(content), "produce")
+}
+
+func TestStartPostgresContainer(t *testing.T) {
+	if testing.Short() {
+		t.Skip("Skipping PostgreSQL test in short mode")
+	}
+
+	if !isDockerAvailable() {
+		t.Skip("Docker not available, skipping PostgreSQL test")
+	}
+
+	ctx := context.Background()
+	pg, err := StartPostgresContainer(ctx)
+	require.NoError(t, err)
+	defer func() { _ = pg.Cleanup(ctx) }()
+
+	assert.NotEmpty(t, pg.GetDSN())
+	assert.Contains(t, pg.GetDSN(), "postgres://")
+	assert.Contains(t, pg.GetDSN(), "querator_test")
+}
+
+func TestBenchmarkSetupMemory(t *testing.T) {
+	t.Setenv("STORAGE_TYPE", "memory")
+
+	d, cleanup := setupStorageForBenchmark(t)
+	defer cleanup()
+
+	assert.NotNil(t, d)
+	assert.NotNil(t, d.MustClient())
+}
+
+func TestBenchmarkSetupPostgres(t *testing.T) {
+	if testing.Short() {
+		t.Skip("Skipping PostgreSQL test in short mode")
+	}
+
+	if !isDockerAvailable() {
+		t.Skip("Docker not available, skipping PostgreSQL test")
+	}
+
+	ctx := context.Background()
+	pg, err := StartPostgresContainer(ctx)
+	require.NoError(t, err)
+	defer func() { _ = pg.Cleanup(ctx) }()
+
+	t.Setenv("STORAGE_TYPE", "postgres")
+	t.Setenv("POSTGRES_DSN", pg.GetDSN())
+
+	d, cleanup := setupStorageForBenchmark(t)
+	defer cleanup()
+
+	assert.NotNil(t, d)
+	assert.NotNil(t, d.MustClient())
 }

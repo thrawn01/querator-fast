@@ -1,6 +1,7 @@
 package api_test
 
 import (
+	"context"
 	"encoding/csv"
 	"encoding/json"
 	"fmt"
@@ -9,10 +10,13 @@ import (
 	"runtime"
 	"sort"
 	"strings"
+	"testing"
 	"text/tabwriter"
 	"time"
 
+	api "github.com/kapetan-io/querator-fast"
 	pb "github.com/kapetan-io/querator-fast/proto/v1"
+	"github.com/stretchr/testify/require"
 )
 
 const benchmarkSeed = 12345
@@ -67,20 +71,21 @@ const (
 )
 
 type BenchmarkMetrics struct {
-	LatencyMaxNs    int64
-	LatencyP99Ns    int64
-	LatencyP95Ns    int64
-	LatencyP50Ns    int64
-	BytesPerOp      uint64
-	AllocsPerOp     uint64
-	DurationNs      int64
-	Concurrency     int
-	PayloadSize     int
-	QueueDepth      int
-	BatchSize       int
-	Operations      int
-	Items           int
-	Operation       OperationType
+	StorageBackend string
+	LatencyMaxNs   int64
+	LatencyP99Ns   int64
+	LatencyP95Ns   int64
+	LatencyP50Ns   int64
+	BytesPerOp     uint64
+	AllocsPerOp    uint64
+	DurationNs     int64
+	Concurrency    int
+	PayloadSize    int
+	QueueDepth     int
+	BatchSize      int
+	Operations     int
+	Items          int
+	Operation      OperationType
 }
 
 func (m *BenchmarkMetrics) CalculateThroughput() (opsPerSec, itemsPerSec float64) {
@@ -132,21 +137,27 @@ func (c *MetricsCollector) CalculatePercentiles() (p50, p95, p99, max int64) {
 func (c *MetricsCollector) Finalize(operation OperationType, payloadSize, batchSize, concurrency, queueDepth, operations, items int, memStats runtime.MemStats) BenchmarkMetrics {
 	p50, p95, p99, max := c.CalculatePercentiles()
 
+	backend := os.Getenv("STORAGE_TYPE")
+	if backend == "" {
+		backend = "memory"
+	}
+
 	return BenchmarkMetrics{
-		LatencyMaxNs:    max,
-		LatencyP99Ns:    p99,
-		LatencyP95Ns:    p95,
-		LatencyP50Ns:    p50,
-		BytesPerOp:      memStats.TotalAlloc,
-		AllocsPerOp:     memStats.Mallocs,
-		DurationNs:      time.Since(c.startTime).Nanoseconds(),
-		Concurrency:     concurrency,
-		PayloadSize:     payloadSize,
-		QueueDepth:      queueDepth,
-		BatchSize:       batchSize,
-		Operations:      operations,
-		Items:           items,
-		Operation:       operation,
+		StorageBackend: backend,
+		LatencyMaxNs:   max,
+		LatencyP99Ns:   p99,
+		LatencyP95Ns:   p95,
+		LatencyP50Ns:   p50,
+		BytesPerOp:     memStats.TotalAlloc,
+		AllocsPerOp:    memStats.Mallocs,
+		DurationNs:     time.Since(c.startTime).Nanoseconds(),
+		Concurrency:    concurrency,
+		PayloadSize:    payloadSize,
+		QueueDepth:     queueDepth,
+		BatchSize:      batchSize,
+		Operations:     operations,
+		Items:          items,
+		Operation:      operation,
 	}
 }
 
@@ -185,12 +196,13 @@ func FormatAsText(results []BenchmarkMetrics) string {
 	var buf strings.Builder
 	w := tabwriter.NewWriter(&buf, 0, 0, 2, ' ', 0)
 
-	fmt.Fprintln(w, "Operation\tPayload\tBatch\tConcur\tDepth\tOps\tItems\tOps/sec\tItems/sec\tP50(ms)\tP95(ms)\tP99(ms)\tMax(ms)")
+	_, _ = fmt.Fprintln(w, "Backend\tOperation\tPayload\tBatch\tConcur\tDepth\tOps\tItems\tOps/sec\tItems/sec\tP50(ms)\tP95(ms)\tP99(ms)\tMax(ms)")
 
 	for _, r := range results {
 		opsPerSec, itemsPerSec := r.CalculateThroughput()
 
-		fmt.Fprintf(w, "%s\t%d\t%d\t%d\t%d\t%d\t%d\t%.2f\t%.2f\t%.2f\t%.2f\t%.2f\t%.2f\n",
+		_, _ = fmt.Fprintf(w, "%s\t%s\t%d\t%d\t%d\t%d\t%d\t%d\t%.2f\t%.2f\t%.2f\t%.2f\t%.2f\t%.2f\n",
+			r.StorageBackend,
 			r.Operation,
 			r.PayloadSize,
 			r.BatchSize,
@@ -207,7 +219,7 @@ func FormatAsText(results []BenchmarkMetrics) string {
 		)
 	}
 
-	w.Flush()
+	_ = w.Flush()
 	return buf.String()
 }
 
@@ -280,8 +292,8 @@ func FormatAsCSV(results []BenchmarkMetrics) string {
 	var buf strings.Builder
 	w := csv.NewWriter(&buf)
 
-	w.Write([]string{
-		"operation", "payload_size", "batch_size", "concurrency", "queue_depth",
+	_ = w.Write([]string{
+		"storage_backend", "operation", "payload_size", "batch_size", "concurrency", "queue_depth",
 		"operations", "items", "ops_per_sec", "items_per_sec",
 		"p50_ns", "p95_ns", "p99_ns", "max_ns",
 		"bytes_per_op", "allocs_per_op", "duration_ns",
@@ -290,7 +302,8 @@ func FormatAsCSV(results []BenchmarkMetrics) string {
 	for _, r := range results {
 		opsPerSec, itemsPerSec := r.CalculateThroughput()
 
-		w.Write([]string{
+		_ = w.Write([]string{
+			r.StorageBackend,
 			string(r.Operation),
 			fmt.Sprintf("%d", r.PayloadSize),
 			fmt.Sprintf("%d", r.BatchSize),
@@ -312,4 +325,17 @@ func FormatAsCSV(results []BenchmarkMetrics) string {
 
 	w.Flush()
 	return buf.String()
+}
+
+func setupStorageForBenchmark(t testing.TB) (*api.Daemon, func()) {
+	ctx := context.Background()
+
+	d, err := api.SpawnDaemon(ctx, api.DaemonConfig{})
+	require.NoError(t, err)
+
+	cleanup := func() {
+		_ = d.Shutdown(ctx)
+	}
+
+	return d, cleanup
 }
