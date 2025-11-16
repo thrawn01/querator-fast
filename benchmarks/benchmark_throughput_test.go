@@ -37,6 +37,22 @@ func TestThroughputBenchmark(t *testing.T) {
 		t.Skip("Skipping throughput benchmark in short mode")
 	}
 
+	if os.Getenv("STORAGE_TYPE") == "postgres" {
+		if !isDockerAvailable() {
+			t.Skip("Docker not available, skipping PostgreSQL benchmark")
+		}
+
+		ctx := context.Background()
+		pg, err := StartPostgresContainer(ctx)
+		require.NoError(t, err)
+		defer func() {
+			_ = pg.Cleanup(ctx)
+		}()
+
+		os.Setenv("POSTGRES_DSN", pg.GetDSN())
+		t.Logf("Started PostgreSQL container with DSN: %s", pg.GetDSN())
+	}
+
 	allConfigs := []ThroughputConfig{
 		{PayloadSize: Payload1KB, BatchSize: 10, Duration: 30 * time.Second},
 		{PayloadSize: Payload1KB, BatchSize: 100, Duration: 30 * time.Second},
